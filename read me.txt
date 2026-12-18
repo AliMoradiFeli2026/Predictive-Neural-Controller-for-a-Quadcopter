@@ -1,0 +1,270 @@
+# Predictive Neural Controller for a Quadcopter
+
+## Project Overview
+
+This project focuses on the design and implementation of a **Predictive Imitator Neural Controller** for a six-degree-of-freedom (6-DOF) quadcopter system.
+
+The proposed approach combines Model Predictive Control (MPC) with Artificial Neural Networks (ANNs). First, a Linear Model Predictive Controller is designed using the linearized quadcopter dynamics. Its input-output data are then collected and used to train a Multilayer Perceptron (MLP) neural network to imitate the MPC control policy.
+
+The trained neural network acts as an MPC imitator, learning to generate control commands directly from the system states without repeatedly solving the online MPC optimization problem.
+
+The project is implemented using MATLAB and Simulink.
+
+## Project Objectives
+
+- Derive the nonlinear six-degree-of-freedom quadcopter dynamic model.
+- Develop a linearized state-space representation using Taylor expansion.
+- Analyze open-loop stability and controllability.
+- Design a Linear Model Predictive Controller.
+- Generate training datasets from the MPC controller.
+- Train an MLP neural network using the Adam optimization algorithm.
+- Evaluate the neural controller's ability to reproduce MPC control actions.
+- Test the trained controller on both linearized and nonlinear quadcopter models.
+
+## 1. Quadcopter Dynamic Modeling
+
+The quadcopter is modeled as a six-degree-of-freedom aerial vehicle with four independent control inputs.
+
+The system has 12 state variables:
+
+\[
+\mathbf{x} =
+\begin{bmatrix}
+X & \dot X &
+Y & \dot Y &
+Z & \dot Z &
+\phi & p &
+\theta & q &
+\psi & r
+\end{bmatrix}^{T}
+\]
+
+Where:
+
+- \(X,Y,Z\): Position in the inertial reference frame.
+- \(\dot X,\dot Y,\dot Z\): Linear velocities.
+- \(\phi\): Roll angle.
+- \(\theta\): Pitch angle.
+- \(\psi\): Yaw angle.
+- \(p,q,r\): Angular velocities.
+
+The control input vector is defined as:
+
+\[
+\mathbf{u} =
+\begin{bmatrix}
+U_1 & U_2 & U_3 & U_4
+\end{bmatrix}^{T}
+\]
+
+Where:
+
+- \(U_1\): Vertical thrust control.
+- \(U_2\): Roll torque control.
+- \(U_3\): Pitch torque control.
+- \(U_4\): Yaw torque control.
+
+The nonlinear model accounts for the translational and rotational dynamics of the quadcopter, including gravitational, aerodynamic, and gyroscopic effects according to the adopted modeling assumptions.
+
+## 2. State-Space Modeling and Linearization
+
+The nonlinear equations of motion are linearized around a selected operating point using first-order Taylor expansion.
+
+The resulting linear state-space model is:
+
+\[
+\dot{\mathbf{x}}=A\mathbf{x}+B\mathbf{u}
+\]
+
+\[
+\mathbf{y}=C\mathbf{x}+D\mathbf{u}
+\]
+
+The state-space representation is used for controller design and system analysis.
+
+The controllability of the linearized model is evaluated using the controllability matrix:
+
+\[
+\mathcal{C}=
+\begin{bmatrix}
+B & AB & A^2B & \cdots & A^{11}B
+\end{bmatrix}
+\]
+
+The controllability rank is calculated in MATLAB to assess whether all 12 states are controllable.
+
+## 3. Open-Loop System Analysis
+
+The open-loop behavior of the system is investigated before implementing the controllers.
+
+The analysis includes:
+
+- Eigenvalue calculation.
+- Step response.
+- Impulse response.
+- Open-loop stability assessment.
+
+The results demonstrate the need for feedback control to achieve the desired regulation performance.
+
+## 4. Model Predictive Control (MPC)
+
+A Linear Model Predictive Controller is designed using the linearized quadcopter model.
+
+The controller predicts future system behavior over a finite prediction horizon and calculates optimal control actions by minimizing a quadratic cost function.
+
+The MPC optimization considers:
+
+- Prediction horizon.
+- Control horizon.
+- State and output tracking errors.
+- Control effort.
+- Terminal and stage costs.
+
+At each sampling instant, the optimization problem is solved and only the first optimal control action is applied to the system.
+
+### MPC Parameters
+
+| Parameter | Value |
+|---|---:|
+| Prediction horizon (NP) | 40 |
+| Control horizon (NC) | 15 |
+| State weighting (Q) | 200 |
+| Control weighting (R) | 10 |
+| Terminal weighting (S) | 0.1 |
+| Sampling time | 0.1 s |
+
+## 5. Predictive Imitator Neural Controller
+
+The main contribution of this project is the development of an MLP-based neural controller trained to imitate the behavior of the MPC controller.
+
+### 5.1. Training Dataset Generation
+
+The Linear MPC controller is first simulated, and its input-output data are stored in an Excel dataset.
+
+The neural network uses:
+
+**Inputs:** 12 system state variables.
+
+**Outputs:** 4 MPC control commands.
+
+\[
+\mathbf{x}_{NN}\in\mathbb{R}^{12}
+\]
+
+\[
+\mathbf{u}_{NN}\in\mathbb{R}^{4}
+\]
+
+The dataset is used for offline supervised learning.
+
+### 5.2. Neural Network Architecture
+
+A Multilayer Perceptron (MLP) with three hidden layers is implemented.
+
+| Layer | Number of neurons |
+|---|---:|
+| Input layer | 12 |
+| First hidden layer | 700 |
+| Second hidden layer | 1000 |
+| Third hidden layer | 1200 |
+| Output layer | 4 |
+
+The Adam optimization algorithm is employed to train the neural network by minimizing the prediction error between the neural controller and the MPC-generated control signals.
+
+The output layer uses a linear activation function to generate continuous control commands.
+
+### 5.3. Neural Controller Training
+
+The neural network learns the mapping:
+
+\[
+\mathbf{u}_{NN}=f_{\theta}(\mathbf{x})
+\]
+
+where \(f_{\theta}\) represents the trained neural network and \(\theta\) denotes its trainable parameters.
+
+The training objective is to minimize the difference between the MPC control actions and the neural network predictions:
+
+\[
+E=\frac{1}{N}\sum_{k=1}^{N}
+\left\|
+\mathbf{u}_{MPC}(k)-
+\mathbf{u}_{NN}(k)
+\right\|^2
+\]
+
+After training, the neural network generates control actions directly from the current state vector.
+
+## 6. Simulation and Performance Evaluation
+
+The proposed approach is evaluated using both linearized and nonlinear quadcopter models.
+
+The main evaluation criteria include:
+
+- State regulation performance.
+- Neural network control prediction accuracy.
+- Tracking error.
+- Control input behavior.
+- Similarity between MPC and neural controller responses.
+- Performance on the nonlinear plant.
+
+The simulation results demonstrate that the trained neural network can reproduce the MPC-generated control actions for the simulated operating conditions.
+
+## 7. Software and Tools
+
+- MATLAB
+- Simulink
+- Model Predictive Control
+- Artificial Neural Networks
+- Multilayer Perceptron (MLP)
+- Adam Optimization Algorithm
+- Nonlinear System Modeling
+- State-Space Control
+
+## 8. Repository Structure
+
+```text
+Predictive-Neural-Controller-for-Quadcopter/
+│
+├── README.md
+│
+├── MATLAB/
+│   └── Neural_Controller_Training.m
+│
+├── Simulink/
+│   ├── Openloop_Model.slx
+│  
+│
+├── Dataset/
+│   └── MPC_Inputs&Outputs_Data.xlsx
+│
+├── Results/
+│   ├── Open_Loop_Response.png
+│   ├── MPC_Response.png
+│   ├── Neural_Controller_Response.png
+│   └── Control_Inputs.png
+│
+└── 
+    ```
+
+## 9. Author
+
+- **Ali Moradi-Feli**
+
+## 10. Supervisor
+
+**Dr. Mohammad Teshnehlab**
+
+Department of Electrical Engineering  
+K. N. Toosi University of Technology  
+Tehran, Iran
+
+## 11. Project Information
+
+- Course: Neural Control
+- Institution: K. N. Toosi University of Technology
+- Date: February 2024
+
+---
+
+*This project was developed as part of the Neural Control course, focusing on the integration of model-based predictive control and neural network-based control for nonlinear aerial vehicles.*
